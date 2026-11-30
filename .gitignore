@@ -17,3 +17,4 @@ third_party/discord_social_sdk/
 android/libs/
 evernight-live.sh
 build-rel/
+evernight/

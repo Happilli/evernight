@@ -6,7 +6,14 @@ import Evernight
 
 Item {
     id: root
+
     property bool coverMode: false
+    property real topInset: 0
+    property real padLeft: 28
+    property real padRight: 24
+
+    signal editRequested
+
     readonly property color accent: Controller.info.thumbAccent
     readonly property color fg: Theme.onSurfaceColor
     readonly property color fgDim: Theme.onSurfaceVariantColor
@@ -17,7 +24,8 @@ Item {
     }
     readonly property int st: Controller.lyrics.state
     readonly property int curLine: Controller.lyrics.currentLine
-    readonly property bool showList: st === LyricsEngine.Synced || st === LyricsEngine.Plain
+    readonly property int offset: Controller.lyrics.offset
+    readonly property bool synced: st === LyricsEngine.Synced
     readonly property string message: {
         if (st === LyricsEngine.Loading)
             return "Searching lyrics\u2026";
@@ -34,7 +42,7 @@ Item {
 
     Column {
         anchors.centerIn: parent
-        width: parent.width
+        width: parent.width - root.padLeft - root.padRight
         spacing: 16
         visible: root.message !== ""
 
@@ -82,126 +90,168 @@ Item {
 
     ListView {
         id: list
+
+        property bool browsing: false
+
         anchors.fill: parent
-        visible: root.st === LyricsEngine.Synced
-        model: root.st === LyricsEngine.Synced ? Controller.lyrics.lines : []
-        currentIndex: Math.max(0, root.curLine)
+        visible: root.synced
+        model: root.synced ? Controller.lyrics.lines : []
         boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: 350
-        preferredHighlightBegin: height / 2 - 40
-        preferredHighlightEnd: height / 2 + 40
-        highlightRangeMode: free.running || dragging || flicking ? ListView.NoHighlightRange : ListView.StrictlyEnforceRange
+        cacheBuffer: 600
+
+        function follow() {
+            if (browsing || !Controller.playing || root.curLine < 0)
+                return;
+            const from = contentY;
+            positionViewAtIndex(root.curLine, ListView.Center);
+            const to = contentY;
+            contentY = from;
+            scrollAnim.to = to;
+            scrollAnim.restart();
+        }
+
         header: Item {
             width: list.width
-            height: list.height / 2
+            height: list.height / 2 - 30
         }
+
         footer: Item {
             width: list.width
             height: list.height / 2
         }
-        Timer {
-            id: free
-            interval: 4000
+
+        NumberAnimation {
+            id: scrollAnim
+            target: list
+            property: "contentY"
+            duration: 450
+            easing.type: Easing.OutQuart
         }
-        onMovementStarted: free.restart()
-        onMovementEnded: free.restart()
+
+        Timer {
+            id: resume
+            interval: 4000
+            onTriggered: {
+                list.browsing = false;
+                list.follow();
+            }
+        }
+
+        Connections {
+            target: root
+            function onCurLineChanged() {
+                list.follow();
+            }
+        }
+
+        onMovementStarted: {
+            browsing = true;
+            scrollAnim.stop();
+            resume.stop();
+        }
+        onMovementEnded: resume.restart()
+
+        Component.onCompleted: {
+            if (root.curLine >= 0)
+                positionViewAtIndex(root.curLine, ListView.Center);
+        }
+
         delegate: Item {
             id: row
+
             required property int index
             required property var modelData
+
             readonly property bool cur: index === root.curLine
             readonly property int dist: Math.abs(index - root.curLine)
-            readonly property real fade: cur ? 1 : (index > root.curLine ? Math.max(0.15, 0.6 - (dist - 1) * 0.12) : Math.max(0.12, 0.3 - (dist - 1) * 0.06))
+            readonly property real mid: y + height / 2 - list.contentY
+            readonly property real fromCenter: mid - list.height / 2
+            readonly property real edge: Math.max(0, Math.min(1, Math.min(mid - root.topInset * 0.4, list.height - mid) / 110))
+            readonly property real fade: cur ? 1 : (root.curLine < 0 ? 0.55 : Math.max(0.18, 0.62 - (dist - 1) * 0.12))
+            readonly property real shift: Math.max(-22, Math.min(22, -fromCenter * 0.09))
+
             width: list.width
-            height: label.height + 16
+            height: label.height + 26
+            opacity: edge
 
             Text {
                 id: label
-                y: 8
-                width: row.width
+                x: root.padLeft
+                y: 13 + row.shift
+                width: row.width - root.padLeft - root.padRight
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
                 transformOrigin: Item.Left
-                scale: row.cur ? 1 : 0.88
+                scale: row.cur ? 1 : 0.9
                 opacity: row.fade
-                font.pixelSize: Theme.fsHeadline
-                font.weight: Font.Medium
+                font.pixelSize: Math.round(Theme.fsHeadline * 1.3)
+                font.weight: row.cur ? Font.Bold : Font.DemiBold
+                lineHeight: 1.1
                 color: row.cur ? root.active : root.fg
                 text: row.modelData.text === "" ? "\u2022 \u2022 \u2022" : row.modelData.text
+
                 Behavior on scale {
                     NumberAnimation {
-                        duration: 220
-                        easing.type: Theme.easeOut
+                        duration: 320
+                        easing.type: Easing.OutCubic
                     }
                 }
+
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: 220
+                        duration: 320
                     }
                 }
+
                 Behavior on color {
                     ColorAnimation {
-                        duration: 220
+                        duration: 320
                     }
                 }
             }
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: Controller.player.position = row.modelData.time
+                onClicked: Controller.player.position = row.modelData.time + root.offset
             }
         }
     }
 
     Flickable {
         anchors.fill: parent
+        anchors.leftMargin: root.padLeft
+        anchors.rightMargin: root.padRight
         visible: root.st === LyricsEngine.Plain
         contentWidth: width
-        contentHeight: plainText.height + 80
+        contentHeight: plainText.height + root.topInset + 80
         boundsBehavior: Flickable.StopAtBounds
+
         Text {
             id: plainText
-            y: 40
+            y: root.topInset
             width: parent.width
             wrapMode: Text.WordWrap
             color: root.fg
-            font.pixelSize: Theme.fsBodyLarge
+            font.pixelSize: Theme.fsHeadline
             font.weight: Font.Medium
-            lineHeight: 1.3
+            lineHeight: 1.25
             text: Controller.lyrics.plain
         }
     }
 
-    Rectangle {
+    MaterialIconButton {
         anchors.top: parent.top
-        width: parent.width
-        height: 56
-        visible: root.showList
-        gradient: Gradient {
-            GradientStop {
-                position: 0.0
-                color: Theme.background
-            }
-            GradientStop {
-                position: 1.0
-                color: Qt.alpha(Theme.background, 0)
-            }
-        }
-    }
-
-    Rectangle {
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: 56
-        visible: root.showList
-        gradient: Gradient {
-            GradientStop {
-                position: 0.0
-                color: Qt.alpha(Theme.background, 0)
-            }
-            GradientStop {
-                position: 1.0
-                color: Theme.background
-            }
-        }
+        anchors.topMargin: Math.max(8, root.topInset - 8)
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        type: MaterialIconButton.Standard
+        sizeStyle: MaterialIconButton.Small
+        iconSize: 24
+        stateLayer: false
+        color: "transparent"
+        iconColor: root.fgDim
+        iconSource: "../icons/edit.svg"
+        visible: root.synced
+        onClicked: root.editRequested()
     }
 }

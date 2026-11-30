@@ -15,6 +15,10 @@ Window {
     property string groupName: ""
     readonly property real playerInset: np.visible ? np.miniHeight + np.miniBottom + Theme.spaceMd : 0
     function handleBack() {
+        if (lyricsEditor.open) {
+            lyricsEditor.open = false;
+            return true;
+        }
         if (searchOverlay.handleBack())
             return true;
         if (queueSheet.open) {
@@ -176,10 +180,11 @@ Window {
     }
     NowPlaying {
         id: np
-        blocked: queueSheet.open
+        blocked: queueSheet.open || lyricsEditor.open
         onQueueRequested: {
             queueSheet.open = true;
         }
+        onEditRequested: lyricsEditor.open = true
     }
     Item {
         id: overlayLayer
@@ -194,6 +199,10 @@ Window {
         }
         QueueSheet {
             id: queueSheet
+            anchors.fill: parent
+        }
+        LyricsEditor {
+            id: lyricsEditor
             anchors.fill: parent
         }
         PlaylistDialog {

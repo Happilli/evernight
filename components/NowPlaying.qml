@@ -5,6 +5,7 @@ import Evernight
 
 Rectangle {
     id: root
+
     property real p: 0
     property bool dragging: false
     property real startP: 0
@@ -14,7 +15,10 @@ Rectangle {
     property int pendingDir: 0
     property bool lyricsOpen: false
     property real lyricsP: lyricsOpen ? 1 : 0
+
     signal queueRequested
+    signal editRequested
+
     readonly property int miniHeight: 76
     readonly property int miniMargin: Theme.spaceMd
     readonly property int miniBottom: 16
@@ -46,17 +50,21 @@ Rectangle {
         const t = list[i].thumb;
         return t ? "file://" + t : "";
     }
+
     function mix(a, b) {
         return a + (b - a) * p;
     }
+
     function expand() {
         dragging = false;
         p = 1;
     }
+
     function collapse() {
         dragging = false;
         p = 0;
     }
+
     function slide(dir) {
         if (settle.running || p < 0.9) {
             dir > 0 ? Controller.next() : Controller.skipPrev();
@@ -67,6 +75,7 @@ Rectangle {
         settle.duration = 220;
         settle.start();
     }
+
     function skip(dir) {
         if (dir > 0 && Controller.player.position > 3000)
             Controller.prev();
@@ -84,6 +93,12 @@ Rectangle {
     height: mix(miniHeight, ph)
     radius: mix(Theme.radiusLg, 0)
     color: Qt.tint(Theme.surfaceContainer, Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, p))
+
+    Binding {
+        target: Controller.lyrics
+        property: "active"
+        value: root.lyricsOpen
+    }
 
     Behavior on p {
         enabled: !root.dragging
@@ -156,7 +171,7 @@ Rectangle {
         y: 0
         width: root.pw
         height: root.pw * 1.55
-        opacity: root.p * (1 - 0.75 * root.lyricsP)
+        opacity: root.p
         visible: root.hasCover && opacity > 0
 
         Image {
@@ -237,6 +252,33 @@ Rectangle {
                         color: Theme.background
                     }
                 }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0
+        y: 0
+        width: root.pw
+        height: root.ph
+        opacity: root.p * root.lyricsP
+        visible: opacity > 0
+        gradient: Gradient {
+            GradientStop {
+                position: 0.0
+                color: Qt.alpha(Theme.background, 0.55)
+            }
+            GradientStop {
+                position: Math.max(0.1, Math.min(0.9, root.controlsTop / Math.max(1, root.ph) * 0.6))
+                color: Qt.alpha(Theme.background, 0.72)
+            }
+            GradientStop {
+                position: Math.max(0.2, Math.min(0.98, root.controlsTop / Math.max(1, root.ph)))
+                color: Qt.alpha(Theme.background, 0.94)
+            }
+            GradientStop {
+                position: 1.0
+                color: Theme.background
             }
         }
     }
@@ -366,23 +408,25 @@ Rectangle {
     }
 
     LyricsView {
-        x: root.sideMargin
-        y: 48
-        width: root.pw - root.sideMargin - 64
-        height: root.controlsTop - 48
+        x: 0
+        y: 0
+        width: root.pw
+        height: root.controlsTop
+        topInset: 56
         coverMode: root.hasCover
         opacity: Math.max(0, root.p * 2 - 1) * root.lyricsP
         visible: opacity > 0
         enabled: root.lyricsOpen && root.p > 0.9
+        onEditRequested: root.editRequested()
     }
 
     NowPlayingActions {
         x: root.pw - root.sideMargin - width + 8
         y: root.controlsTop - height - 8
         coverMode: root.hasCover
-        opacity: Math.max(0, root.p * 2 - 1)
+        opacity: Math.max(0, root.p * 2 - 1) * (1 - root.lyricsP)
         visible: opacity > 0
-        enabled: root.p > 0.6
+        enabled: root.p > 0.6 && !root.lyricsOpen
     }
 
     Loader {
@@ -395,6 +439,7 @@ Rectangle {
         opacity: Math.max(0, root.p * 2 - 1)
         visible: opacity > 0
         enabled: root.p > 0.6
+
         sourceComponent: NowPlayingControls {
             lyricsOpen: root.lyricsOpen
             onLyricsRequested: root.lyricsOpen = !root.lyricsOpen
