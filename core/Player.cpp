@@ -83,6 +83,10 @@ Player::Player(QObject *parent) : QObject(parent) {
     m_loadSeen = false;
     m_player.setSourceDevice(m_file.get(), m_pendingUrl);
   });
+  connect(&m_player, &QMediaPlayer::playbackStateChanged, this,
+          [](QMediaPlayer::PlaybackState s) { qWarning() << "EV state" << s; });
+  connect(&m_player, &QMediaPlayer::mediaStatusChanged, this,
+          [](QMediaPlayer::MediaStatus s) { qWarning() << "EV status" << s; });
 }
 
 QString Player::errorString() const {
@@ -122,17 +126,17 @@ bool Player::open(const QUrl &url) {
   if (!file)
     return fail(QStringLiteral("cannot open source"));
   m_openTimer.stop();
-  m_player.stop();
-  m_player.setSource(QUrl());
   m_wantPlay = false;
   m_error.clear();
+  auto old = std::move(m_file);
   m_file = std::move(file);
   m_pendingUrl = url;
   m_loadSeen = false;
-  m_openTimer.start();
+  m_player.setSourceDevice(m_file.get(), url);
   emit errorChanged();
   return true;
 }
+
 void Player::close() {
   m_wantPlay = false;
   m_player.stop();

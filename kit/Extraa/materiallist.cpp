@@ -758,14 +758,8 @@ void MaterialList::mouseReleaseEvent(QMouseEvent *e) {
     e->accept();
     return;
   }
-  if (inside) {
-    m_flashIndex = pressed;
-    QTimer::singleShot(120, this, [this] {
-      m_flashIndex = -1;
-      update();
-    });
+  if (inside)
     activate(pressed);
-  }
   e->accept();
 }
 
@@ -861,11 +855,6 @@ void MaterialList::build(Kit::Mesh &m) {
     if (extH > 0.5)
       m.fillRoundedRect(r, rt, rt, rb, rb,
                         d(Kit::withAlpha(m_supportingColor, 0.08 * ex)));
-    if ((m_pressIndex == i && m_pressClock.elapsed() >= 100) ||
-        m_flashIndex == i)
-      m.fillRoundedRect(QRectF(r.left(), r.top(), w, baseH), rt, rt,
-                        rb * (1.0 - ex), rb * (1.0 - ex),
-                        d(Kit::withAlpha(fg, Kit::kPressLayer)));
     const int slot = (i % kWindow) * kSlots;
     const qreal cy = r.top() + baseH / 2.0;
     qreal xl = r.left() + kPad;

@@ -35,6 +35,7 @@ class Controller : public QObject {
   Q_PROPERTY(QVariantList queue READ queue NOTIFY queueChanged)
   Q_PROPERTY(int sleepRemaining READ sleepRemaining NOTIFY sleepChanged)
   Q_PROPERTY(LyricsEngine *lyrics READ lyrics CONSTANT)
+  Q_PROPERTY(QString currentUri READ currentUri NOTIFY currentChanged)
 
 public:
   explicit Controller(QObject *parent = nullptr);
@@ -61,6 +62,11 @@ public:
   void setAutoNext(bool value);
   int nextIndex();
   int prevIndex();
+  QString currentUri() const {
+    return m_current >= 0 && m_current < m_tracks.size()
+               ? m_tracks[m_current].url.toString()
+               : QString();
+  }
 
   Q_INVOKABLE void playFromQueue(int pos);
   Q_INVOKABLE void playAt(int index);
@@ -88,6 +94,7 @@ signals:
   void sleepChanged();
 
 private:
+  int m_playSerial = 0;
   struct Norm {
     QStringList title, artist;
     QString titleFull;
@@ -126,6 +133,8 @@ private:
   bool m_switching = false;
   QList<int> m_queue;
   int m_current = -1;
+  mutable QVariantList m_tracksCache;
+  mutable bool m_tracksDirty = true;
   bool m_shuffle = false;
   int m_repeatMode = 0;
   bool m_autoNext = true;

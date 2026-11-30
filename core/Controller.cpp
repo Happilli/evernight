@@ -375,6 +375,8 @@ QList<Row> queryMusicFolder() {
 } // namespace
 
 Controller::Controller(QObject *parent) : QObject(parent) {
+  connect(this, &Controller::tracksChanged, this,
+          [this] { m_tracksDirty = true; });
   connect(&m_player, &Player::metaDataChanged, this,
           [this] { m_info.setMetaData(m_player.metaData()); });
   connect(&m_player, &Player::stateChanged, this, [this] {
@@ -602,15 +604,19 @@ void Controller::saveState(bool fromStart) {
 }
 
 QVariantList Controller::tracks() const {
-  QVariantList list;
-  list.reserve(m_tracks.size());
-  for (const Track &t : m_tracks)
-    list.append(QVariantMap{{QStringLiteral("uri"), t.url.toString()},
-                            {QStringLiteral("title"), t.title},
-                            {QStringLiteral("artist"), t.artist},
-                            {QStringLiteral("thumb"), t.thumb},
-                            {QStringLiteral("album"), t.album}});
-  return list;
+  if (m_tracksDirty) {
+    QVariantList list;
+    list.reserve(m_tracks.size());
+    for (const Track &t : m_tracks)
+      list.append(QVariantMap{{QStringLiteral("uri"), t.url.toString()},
+                              {QStringLiteral("title"), t.title},
+                              {QStringLiteral("artist"), t.artist},
+                              {QStringLiteral("thumb"), t.thumb},
+                              {QStringLiteral("album"), t.album}});
+    m_tracksCache = list;
+    m_tracksDirty = false;
+  }
+  return m_tracksCache;
 }
 
 QVariantList Controller::group(bool byAlbum) const {
@@ -778,7 +784,11 @@ void Controller::play(int index) {
 void Controller::playAt(int index) {
   m_queue.clear();
   emit queueChanged();
-  play(index);
+  const int serial = ++m_playSerial;
+  QTimer::singleShot(220, this, [this, index, serial] {
+    if (serial == m_playSerial)
+      play(index);
+  });
 }
 
 void Controller::playQueue(const QStringList &uris, int start) {

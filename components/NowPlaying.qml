@@ -407,19 +407,22 @@ Rectangle {
         }
     }
 
-    LyricsView {
+    Loader {
         x: 0
         y: 0
         width: root.pw
         height: root.controlsTop
-        topInset: 56
-        coverMode: root.hasCover
+        active: root.lyricsOpen || root.lyricsP > 0.01
         opacity: Math.max(0, root.p * 2 - 1) * root.lyricsP
         visible: opacity > 0
         enabled: root.lyricsOpen && root.p > 0.9
-        onEditRequested: root.editRequested()
-    }
 
+        sourceComponent: LyricsView {
+            topInset: 56
+            coverMode: root.hasCover
+            onEditRequested: root.editRequested()
+        }
+    }
     NowPlayingActions {
         x: root.pw - root.sideMargin - width + 8
         y: root.controlsTop - height - 8

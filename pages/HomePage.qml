@@ -50,14 +50,7 @@ FadePage {
         }
         return out;
     }
-
-    readonly property int pickCurrent: {
-        const c = Controller.current;
-        const t = Controller.tracks;
-        if (c < 0 || c >= t.length)
-            return -1;
-        return pickRows.uris.indexOf(t[c].uri);
-    }
+    readonly property int pickCurrent: pickRows.uris.indexOf(Controller.currentUri)
 
     function toUrl(s) {
         if (!s)
