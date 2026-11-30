@@ -1,6 +1,7 @@
 #include "./Player.h"
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
+#include <QDebug>
 #include <QJniEnvironment>
 #include <QJniObject>
 #endif
@@ -73,6 +74,15 @@ Player::Player(QObject *parent) : QObject(parent) {
                  s == QMediaPlayer::BufferedMedia))
               m_player.play();
           });
+
+  m_openTimer.setSingleShot(true);
+  m_openTimer.setInterval(120);
+  connect(&m_openTimer, &QTimer::timeout, this, [this] {
+    if (!m_file)
+      return;
+    m_loadSeen = false;
+    m_player.setSourceDevice(m_file.get(), m_pendingUrl);
+  });
 }
 
 QString Player::errorString() const {
@@ -111,16 +121,18 @@ bool Player::open(const QUrl &url) {
   auto file = openDevice(url);
   if (!file)
     return fail(QStringLiteral("cannot open source"));
+  m_openTimer.stop();
   m_player.stop();
+  m_player.setSource(QUrl());
   m_wantPlay = false;
   m_error.clear();
   m_file = std::move(file);
+  m_pendingUrl = url;
   m_loadSeen = false;
-  m_player.setSourceDevice(m_file.get(), url);
+  m_openTimer.start();
   emit errorChanged();
   return true;
 }
-
 void Player::close() {
   m_wantPlay = false;
   m_player.stop();

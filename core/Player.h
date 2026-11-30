@@ -5,6 +5,7 @@
 #include <QMediaPlayer>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
 #include <memory>
@@ -53,6 +54,8 @@ signals:
 private:
   bool fail(const QString &message);
 
+  QTimer m_openTimer;
+  QUrl m_pendingUrl;
   QMediaPlayer m_player;
   QAudioOutput m_audio;
   std::unique_ptr<QFile> m_file;
