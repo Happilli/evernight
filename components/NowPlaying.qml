@@ -5,7 +5,6 @@ import Evernight
 
 Rectangle {
     id: root
-
     property real p: 0
     property bool dragging: false
     property real startP: 0
@@ -13,9 +12,9 @@ Rectangle {
     property bool blocked: false
     property real dragX: 0
     property int pendingDir: 0
-
+    property bool lyricsOpen: false
+    property real lyricsP: lyricsOpen ? 1 : 0
     signal queueRequested
-
     readonly property int miniHeight: 76
     readonly property int miniMargin: Theme.spaceMd
     readonly property int miniBottom: 16
@@ -27,7 +26,6 @@ Rectangle {
     readonly property real controlsHeight: ctl.height > 0 ? ctl.height : 190
     readonly property real controlsTop: ph - controlsHeight - 24
     readonly property bool expanded: p > 0.5
-    property bool lyricsOpen: false
     readonly property var track: {
         const t = Controller.tracks;
         const c = Controller.current;
@@ -95,6 +93,13 @@ Rectangle {
         }
     }
 
+    Behavior on lyricsP {
+        NumberAnimation {
+            duration: Theme.durBase
+            easing.type: Theme.easeOut
+        }
+    }
+
     NumberAnimation {
         id: settle
         target: root
@@ -151,7 +156,7 @@ Rectangle {
         y: 0
         width: root.pw
         height: root.pw * 1.55
-        opacity: root.p
+        opacity: root.p * (1 - 0.75 * root.lyricsP)
         visible: root.hasCover && opacity > 0
 
         Image {
@@ -242,7 +247,7 @@ Rectangle {
         text: "\u266A"
         font.pixelSize: 120
         color: Theme.onSurfaceVariantColor
-        opacity: root.p
+        opacity: root.p * (1 - root.lyricsP)
         visible: !root.hasCover && opacity > 0
     }
 
@@ -359,23 +364,18 @@ Rectangle {
             width: Controller.player.duration > 0 ? parent.width * Math.min(1, Controller.player.position / Controller.player.duration) : 0
         }
     }
-    Rectangle {
-        x: 0
-        y: 0
-        width: root.pw
-        height: root.controlsTop
-        color: Qt.alpha(Theme.background, 0.88)
-        opacity: Math.max(0, root.p * 2 - 1)
-        visible: root.lyricsOpen && opacity > 0
-        enabled: root.p > 0.9
-        LyricsView {
-            x: root.sideMargin
-            y: 48
-            width: root.pw - root.sideMargin - 64
-            height: parent.height - 48
-            coverMode: root.hasCover
-        }
+
+    LyricsView {
+        x: root.sideMargin
+        y: 48
+        width: root.pw - root.sideMargin - 64
+        height: root.controlsTop - 48
+        coverMode: root.hasCover
+        opacity: Math.max(0, root.p * 2 - 1) * root.lyricsP
+        visible: opacity > 0
+        enabled: root.lyricsOpen && root.p > 0.9
     }
+
     NowPlayingActions {
         x: root.pw - root.sideMargin - width + 8
         y: root.controlsTop - height - 8
@@ -395,7 +395,6 @@ Rectangle {
         opacity: Math.max(0, root.p * 2 - 1)
         visible: opacity > 0
         enabled: root.p > 0.6
-
         sourceComponent: NowPlayingControls {
             lyricsOpen: root.lyricsOpen
             onLyricsRequested: root.lyricsOpen = !root.lyricsOpen
