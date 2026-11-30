@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DiscordPresence.h"
+#include "LyricsEngine.h"
 #include "MediaInfo.h"
 #include "Player.h"
 #include <QList>
@@ -33,6 +34,7 @@ class Controller : public QObject {
   Q_PROPERTY(QVariantList recent READ recent NOTIFY recentChanged)
   Q_PROPERTY(QVariantList queue READ queue NOTIFY queueChanged)
   Q_PROPERTY(int sleepRemaining READ sleepRemaining NOTIFY sleepChanged)
+  Q_PROPERTY(LyricsEngine *lyrics READ lyrics CONSTANT)
 
 public:
   explicit Controller(QObject *parent = nullptr);
@@ -40,6 +42,7 @@ public:
   Player *player() { return &m_player; }
   MediaInfo *info() { return &m_info; }
   DiscordPresence *discord() { return &m_discord; }
+  LyricsEngine *lyrics() { return &m_lyrics; }
   QVariantList tracks() const;
   QVariantList albums() const;
   QVariantList artists() const;
@@ -117,6 +120,7 @@ private:
   Player m_player;
   MediaInfo m_info;
   DiscordPresence m_discord;
+  LyricsEngine m_lyrics;
   QList<Track> m_tracks;
   QStringList m_recent;
   bool m_switching = false;

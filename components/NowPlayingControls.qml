@@ -21,6 +21,8 @@ Column {
             return Theme.primary;
         return Qt.hsla(accent.hslHue, accent.hslSaturation, Theme.dark ? Math.max(0.65, accent.hslLightness) : Math.min(0.4, accent.hslLightness), 1);
     }
+    property bool lyricsOpen: false
+    signal lyricsRequested
     signal queueRequested
     signal skipRequested(int dir)
     function refreshLiked() {
@@ -196,6 +198,19 @@ Column {
             anchors.rightMargin: -8
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
+            MaterialIconButton {
+                type: MaterialIconButton.Standard
+                sizeStyle: MaterialIconButton.Small
+                iconSize: 24
+                iconSource: "../icons/lyrics.svg"
+                checked: root.lyricsOpen
+                stateLayer: false
+                color: "transparent"
+                checkedColor: "transparent"
+                iconColor: root.fgDim
+                checkedIconColor: root.active
+                onClicked: root.lyricsRequested()
+            }
             MaterialIconButton {
                 type: MaterialIconButton.Standard
                 sizeStyle: MaterialIconButton.Small

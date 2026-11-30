@@ -476,10 +476,17 @@ Controller::Controller(QObject *parent) : QObject(parent) {
   connect(this, &Controller::tracksChanged, this, &Controller::recentChanged);
   connect(this, &Controller::tracksChanged, this, &Controller::queueChanged);
   connect(this, &Controller::currentChanged, this, [this] {
-    m_info.setThumb(m_current >= 0 && m_current < m_tracks.size()
-                        ? m_tracks[m_current].thumb
-                        : QString());
+    if (m_current < 0 || m_current >= m_tracks.size()) {
+      m_lyrics.clear();
+      return;
+    }
+    const Track &t = m_tracks[m_current];
+    m_lyrics.setTrack(t.url.toString(), t.title, t.artist, t.album);
   });
+  connect(&m_player, &Player::durationChanged, this,
+          [this] { m_lyrics.setDuration(m_player.duration()); });
+  connect(&m_player, &Player::positionChanged, this,
+          [this] { m_lyrics.setPosition(m_player.position()); });
   loadCache();
   restoreState();
   QTimer::singleShot(0, this, &Controller::scanLibrary);

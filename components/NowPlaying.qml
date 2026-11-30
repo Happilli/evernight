@@ -27,6 +27,7 @@ Rectangle {
     readonly property real controlsHeight: ctl.height > 0 ? ctl.height : 190
     readonly property real controlsTop: ph - controlsHeight - 24
     readonly property bool expanded: p > 0.5
+    property bool lyricsOpen: false
     readonly property var track: {
         const t = Controller.tracks;
         const c = Controller.current;
@@ -118,7 +119,7 @@ Rectangle {
     }
 
     DragHandler {
-        enabled: !root.blocked
+        enabled: !root.blocked && !(root.lyricsOpen && root.p > 0.9)
         target: null
         xAxis.enabled: false
         onActiveChanged: {
@@ -358,7 +359,23 @@ Rectangle {
             width: Controller.player.duration > 0 ? parent.width * Math.min(1, Controller.player.position / Controller.player.duration) : 0
         }
     }
-
+    Rectangle {
+        x: 0
+        y: 0
+        width: root.pw
+        height: root.controlsTop
+        color: Qt.alpha(Theme.background, 0.88)
+        opacity: Math.max(0, root.p * 2 - 1)
+        visible: root.lyricsOpen && opacity > 0
+        enabled: root.p > 0.9
+        LyricsView {
+            x: root.sideMargin
+            y: 48
+            width: root.pw - root.sideMargin - 64
+            height: parent.height - 48
+            coverMode: root.hasCover
+        }
+    }
     NowPlayingActions {
         x: root.pw - root.sideMargin - width + 8
         y: root.controlsTop - height - 8
@@ -380,6 +397,8 @@ Rectangle {
         enabled: root.p > 0.6
 
         sourceComponent: NowPlayingControls {
+            lyricsOpen: root.lyricsOpen
+            onLyricsRequested: root.lyricsOpen = !root.lyricsOpen
             pw: root.pw
             sideMargin: root.sideMargin
             coverMode: root.hasCover
