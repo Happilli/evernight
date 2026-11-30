@@ -18,7 +18,6 @@ constexpr qreal kOneLineH = 48.0;
 constexpr qreal kTwoLineH = 68.0;
 constexpr qreal kLineH = 20.0;
 constexpr qreal kTwoLinePad = 14.0;
-constexpr qreal kRise = 24.0;
 constexpr qreal kShownEps = 0.001;
 constexpr int kSlotLine = 0;
 constexpr int kSlotAction = 2;
@@ -120,9 +119,10 @@ MaterialSnackbar::Layout MaterialSnackbar::layout() const {
       0.0, cw - kPadL - (aw > 0.0 ? aw + kActionGap + kActionEdge : kPadR));
   l.twoLine = lines(l.textAvail).size() > 1;
   const qreal ch = l.twoLine ? kTwoLineH : kOneLineH;
-  const qreal p = std::clamp(m_prog.x, 0.0, 1.0);
+  const qreal p = m_prog.x;
   const qreal x = (width() - cw) / 2.0;
-  const qreal y = height() - m_bottomMargin - ch + (1.0 - p) * kRise;
+  const qreal y =
+      height() - m_bottomMargin - ch + (1.0 - p) * (ch + m_bottomMargin);
   l.card = QRectF(x, y, cw, ch);
   if (aw > 0.0)
     l.action = QRectF(l.card.right() - kActionEdge - aw,
@@ -192,29 +192,37 @@ void MaterialSnackbar::show(const QString &message, const QString &actionText,
 void MaterialSnackbar::setMessage(const QString &v) {
   assign(m_message, v, &MaterialSnackbar::messageChanged);
 }
+
 void MaterialSnackbar::setActionText(const QString &v) {
   assign(m_action, v, &MaterialSnackbar::actionTextChanged);
 }
+
 void MaterialSnackbar::setDuration(int v) {
   v = std::max(0, v);
   if (assign(m_duration, v, &MaterialSnackbar::durationChanged))
     m_activeDuration = v;
 }
+
 void MaterialSnackbar::setBottomMargin(qreal v) {
   assign(m_bottomMargin, v, &MaterialSnackbar::bottomMarginChanged);
 }
+
 void MaterialSnackbar::setRadius(qreal v) {
   assign(m_radius, std::max(0.0, v), &MaterialSnackbar::radiusChanged);
 }
+
 void MaterialSnackbar::setFont(const QFont &v) {
   assign(m_font, v, &MaterialSnackbar::fontChanged);
 }
+
 void MaterialSnackbar::setColor(const QColor &v) {
   assign(m_color, v, &MaterialSnackbar::colorChanged);
 }
+
 void MaterialSnackbar::setTextColor(const QColor &v) {
   assign(m_textColor, v, &MaterialSnackbar::textColorChanged);
 }
+
 void MaterialSnackbar::setActionColor(const QColor &v) {
   assign(m_actionColor, v, &MaterialSnackbar::actionColorChanged);
 }
@@ -240,12 +248,16 @@ void MaterialSnackbar::mouseReleaseEvent(QMouseEvent *e) {
   if (!m_cardPress)
     return;
   const bool act = m_actionPress && overAction(e->position());
+  const bool inside = layout().card.contains(e->position());
   m_cardPress = false;
   m_actionPress = false;
   update();
   if (act) {
     emit actionClicked();
     setOpen(false);
+  } else if (inside) {
+    setOpen(false);
+    emit dismissed();
   } else {
     restartTimer();
   }
@@ -262,25 +274,14 @@ void MaterialSnackbar::mouseUngrabEvent() {
 }
 
 void MaterialSnackbar::build(Kit::Mesh &m) {
-  const qreal p = std::clamp(m_prog.x, 0.0, 1.0);
+  const qreal p = m_prog.x;
   if (width() <= 0.0 || height() <= 0.0 || p <= kShownEps)
     return;
-
   const Layout l = layout();
   const QRectF card(m.snap(l.card.left()), m.snap(l.card.top()), l.card.width(),
                     l.card.height());
   const QPointF d = card.topLeft() - l.card.topLeft();
-
-  m.fillRoundedRect(card, m_radius, m_radius, m_radius, m_radius,
-                    Kit::withAlpha(m_color, m_color.alphaF() * p));
-
-  const qreal ta = std::round(p * 8.0) / 8.0;
-  if (ta <= 0.0)
-    return;
-  auto fa = [ta](const QColor &c) {
-    return Kit::withAlpha(c, c.alphaF() * ta);
-  };
-
+  m.fillRoundedRect(card, m_radius, m_radius, m_radius, m_radius, m_color);
   const QStringList &ls = lines(l.textAvail);
   const QFont bf = bodyFont();
   const qreal x = card.left() + kPadL;
@@ -288,17 +289,15 @@ void MaterialSnackbar::build(Kit::Mesh &m) {
     const qreal cy = l.twoLine
                          ? card.top() + kTwoLinePad + i * kLineH + kLineH / 2.0
                          : card.center().y();
-    textLayer(kSlotLine + i, bf, ls[i], fa(m_textColor), x, cy);
+    textLayer(kSlotLine + i, bf, ls[i], m_textColor, x, cy);
   }
-
   if (!l.action.isEmpty()) {
     const QRectF r = l.action.translated(d);
     const qreal layer = Kit::stateLayer(m_actionPress);
     if (layer > 0.0)
       m.fillRoundedRect(r, kActionH / 2.0, kActionH / 2.0, kActionH / 2.0,
-                        kActionH / 2.0,
-                        Kit::withAlpha(m_actionColor, layer * p));
-    textLayer(kSlotAction, actionFont(), m_action, fa(m_actionColor),
+                        kActionH / 2.0, Kit::withAlpha(m_actionColor, layer));
+    textLayer(kSlotAction, actionFont(), m_action, m_actionColor,
               r.left() + kActionPad, r.center().y());
   }
 }
